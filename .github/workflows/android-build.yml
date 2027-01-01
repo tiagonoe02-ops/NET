@@ -21,43 +21,43 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      # 1. Obter o código do repositório
+      # 1. Obter o código
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Configurar Java
+      # 2. Configurar Java 17
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Configurar cache e Gradle
+      # 3. Configurar Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # 4. Verificar Android SDK existente
-      - name: Verify Android SDK
+      # 4. Verificar e configurar Android SDK
+      - name: Verify and Configure Android SDK
         shell: bash
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
 
-          if [ -z "$ANDROID_HOME" ]; then
-            echo "::error::ANDROID_HOME is not configured."
+          PLATFORM="$ANDROID_HOME/platforms/android-37.0"
+
+          if [ ! -f "$PLATFORM/android.jar" ]; then
+            echo "::error::Android SDK Platform 37.0 not found."
+            ls -la "$ANDROID_HOME/platforms"
             exit 1
           fi
 
-          echo "=== Installed Android platforms ==="
-          ls -la "$ANDROID_HOME/platforms" || true
+          echo "Android 37.0 platform detected."
+          ls -lh "$PLATFORM/android.jar"
 
-          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
-            echo "::error::Android SDK Platform 37 is not installed on this runner."
-            echo "The project currently requires compileSdk 37."
-            exit 1
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
 
-          echo "Android SDK Platform 37 detected."
+          echo "Android SDK configured successfully."
 
       # 5. Verificar Gradle Wrapper
       - name: Verify Gradle Wrapper
@@ -66,22 +66,22 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --version
 
-      # 6. Compilar e executar testes
+      # 6. Executar testes unitários e UI
       - name: Run unit and UI tests
         run: |
           ./gradlew --no-daemon :app:testDebugUnitTest
 
-      # 7. Verificar qualidade Android
+      # 7. Executar análise Lint
       - name: Run Android Lint
         run: |
           ./gradlew --no-daemon :app:lintDebug
 
-      # 8. Gerar APK Debug
+      # 8. Compilar APK Debug
       - name: Build NETSCOPE X APK
         run: |
           ./gradlew --no-daemon :app:assembleDebug
 
-      # 9. Verificar APK e calcular SHA256
+      # 9. Verificar APK e SHA256
       - name: Verify APK
         shell: bash
         run: |
@@ -98,7 +98,7 @@ jobs:
           echo "=== SHA256 ==="
           sha256sum "$APK"
 
-      # 10. Guardar APK para download
+      # 10. Disponibilizar APK
       - name: Upload NETSCOPE X APK
         uses: actions/upload-artifact@v4
         with:
@@ -107,7 +107,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 11. Guardar relatórios dos testes
+      # 11. Guardar relatórios
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
