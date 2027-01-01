@@ -49,37 +49,26 @@ jobs:
 
             if [ -z "$GRADLEW" ]; then
               echo "ERROR: gradlew not found inside ZIP."
-              find extracted -maxdepth 4 -type f | head -n 100
               exit 1
             fi
 
             PROJECT_DIR=$(dirname "$GRADLEW")
 
-            echo "Android project found at: $PROJECT_DIR"
-
             shopt -s dotglob
             mv "$PROJECT_DIR"/* .
           fi
 
-          if [ ! -f "./gradlew" ]; then
-            echo "ERROR: gradlew is missing from repository root."
-            exit 1
-          fi
-
+          test -f ./gradlew
           chmod +x ./gradlew
 
           echo "Project root:"
           pwd
           ls -la
 
-      - name: Verify Java and Android SDK
+      - name: Verify Android SDK
         shell: bash
         run: |
           set -euo pipefail
-
-          java -version
-
-          echo "ANDROID_HOME=$ANDROID_HOME"
 
           SDK_PLATFORM="$ANDROID_HOME/platforms/android-37.0"
 
@@ -94,6 +83,28 @@ jobs:
           fi
 
           echo "Android SDK verified."
+
+      - name: Prepare Debug Keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEYSTORE="$GITHUB_WORKSPACE/debug.keystore"
+
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair \
+              -v \
+              -keystore "$KEYSTORE" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          echo "Debug keystore prepared."
 
       - name: Verify Gradle
         run: ./gradlew --version
@@ -121,8 +132,6 @@ jobs:
 
           echo "APK successfully generated."
           ls -lh "$APK_PATH"
-
-          echo "SHA256:"
           sha256sum "$APK_PATH"
 
       - name: Upload NETSCOPE X APK
