@@ -29,19 +29,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 37
+      - name: Configure Android SDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-37"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          which sdkmanager
           yes | sdkmanager --licenses
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Validate Gradle wrapper
-        run: ./gradlew --version
+          sdkmanager --install "platforms;android-37"
+          
+      - name: Check Gradle
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --version
 
       - name: Run unit and UI tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
